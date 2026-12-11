@@ -850,6 +850,36 @@ function labelSlug(label) {
   return label.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
+// Párrafo de datos reales para cada página de etiqueta. Se calcula a partir
+// de los episodios (número, años, tipo de programa) para dar texto concreto
+// que los buscadores y los sistemas de IA puedan citar.
+function etiquetaIntroHtml(label, eps) {
+  const dates = eps.map((e) => new Date(e.published).getTime()).filter((t) => !Number.isNaN(t));
+  if (!dates.length) return "";
+
+  const first = new Date(Math.min(...dates));
+  const last = new Date(Math.max(...dates));
+  const yearFirst = first.getFullYear();
+  const yearLast = last.getFullYear();
+  const n = eps.length;
+
+  const sentences = [
+    `Bienvenido a los 90 ha dedicado ${n === 1 ? "un episodio" : `${n} episodios`} a ${label} ${yearFirst === yearLast ? `en ${yearFirst}` : `entre ${yearFirst} y ${yearLast}`}.`,
+  ];
+
+  const especiales = eps.filter((e) => /\bespecial\b/i.test(e.title || "")).length;
+  const entrevistas = eps.filter((e) => /\bentrevista\b/i.test(e.title || "")).length;
+  const homenajes = eps.filter((e) => /\bhomenaje\b/i.test(e.title || "")).length;
+
+  if (especiales) sentences.push(especiales === 1 ? "Uno de ellos es un programa especial." : `${especiales} de ellos son programas especiales.`);
+  if (entrevistas) sentences.push(entrevistas === 1 ? "En uno hay una entrevista." : `En ${entrevistas} de ellos hay una entrevista.`);
+  if (homenajes) sentences.push(homenajes === 1 ? "Uno es un programa homenaje." : `${homenajes} son programas homenaje.`);
+
+  sentences.push("Cada episodio tiene su página con notas, datos y enlaces a iVoox, Spotify, Apple Podcasts, Amazon Music y YouTube.");
+
+  return `<p style="font-size:.95rem;line-height:1.7;color:var(--text-dim);max-width:72ch;margin:0 0 1.5rem">${escapeHtml(sentences.join(" "))}</p>`;
+}
+
 function buildEtiquetasPages(episodes) {
   const EXCLUDED = new Set([
     "podcast", "podcast en español", "radio", "radio utopia", "radio utopía",
@@ -934,6 +964,8 @@ function buildEtiquetasPages(episodes) {
         { "@type": "ListItem", position: 3, name: label, item: pageUrl },
       ],
     });
+
+    const introHtml = etiquetaIntroHtml(label, eps);
 
     const episodesHtml = sorted.map((ep) => {
       const thumb = cardThumbnail(ep.thumbnail);
@@ -1067,6 +1099,8 @@ ${featuredEp ? `<a class="artist-featured" href="../episodios/${featuredEp.slug}
     })() : `
     <h1 class="section-title font-brand">${escapeHtml(label)}</h1>
     ${artistData ? `<p class="artist-intro">${escapeHtml(artistData.intro)}</p>` : ""}`}
+
+    ${introHtml}
 
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;margin-bottom:1.25rem">
       <span style="font-size:.85rem;color:var(--text-dim)">${sorted.length} episodio${sorted.length === 1 ? "" : "s"}</span>
