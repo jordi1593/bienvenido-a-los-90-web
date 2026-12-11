@@ -76,6 +76,15 @@ function formatDateLong(iso) {
   return new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
 }
 
+function formatDurationLong(seconds) {
+  if (!seconds || seconds < 60) return null;
+  const h = Math.floor(seconds / 3600);
+  const m = Math.round((seconds % 3600) / 60);
+  if (h && m) return `${h} h ${m} min`;
+  if (h) return `${h} h`;
+  return `${m} min`;
+}
+
 function metaDescription(paragraphs) {
   const SKIP = /^(espacio patrocinado|descarga el programa|escucha el programa|\+\s*info)/i;
   const candidates = paragraphs.filter(p => !SKIP.test(p) && p.length > 20);
@@ -413,7 +422,6 @@ function buildSeriesMap(allEpisodes) {
 
 function episodePage(ep, { prev, next, related, series, validEtiquetaLabels }) {
   const primaryLabel = ep.labels.find((l) => validEtiquetaLabels && validEtiquetaLabels.has(l)) || null;
-  const description = escapeHtml(metaDescription(ep.paragraphs));
   // Algunos episodios muy antiguos no tienen miniatura propia; usamos el
   // logo del podcast como respaldo para que la vista previa al compartir
   // nunca quede sin imagen.
@@ -448,8 +456,25 @@ function episodePage(ep, { prev, next, related, series, validEtiquetaLabels }) {
     return m ? parseInt(m[1], 10) : null;
   })();
 
-  const episodeDesc = metaDescription(ep.paragraphs) ||
-    "Episodio del podcast Bienvenido a los 90, música de los 90 en español.";
+  const CONTEXT_DESC = "Episodio del podcast Bienvenido a los 90, música de los 90 en español.";
+  const baseDesc = metaDescription(ep.paragraphs) || CONTEXT_DESC;
+  const episodeDesc = baseDesc.length >= 110
+    ? baseDesc
+    : `${baseDesc.replace(/[…\s.]+$/, "")}. ${CONTEXT_DESC}`.slice(0, 155).trimEnd();
+
+  const description = escapeHtml(episodeDesc);
+  const durationText = formatDurationLong(ep.duration);
+  const factLabels = relevantLabels.slice(0, 8);
+  const factsBlock = `      <section class="episode-facts">
+        <h2>Datos del episodio</h2>
+        <dl>
+          ${epNum != null ? `<dt>Episodio</dt><dd>nº ${epNum}</dd>` : ""}
+          <dt>Fecha de emisión</dt><dd>${formatDateLong(ep.published)}</dd>
+          ${durationText ? `<dt>Duración</dt><dd>${durationText}</dd>` : ""}
+          ${factLabels.length ? `<dt>Temas</dt><dd>${factLabels.map((l) => validEtiquetaLabels && validEtiquetaLabels.has(l) ? `<a href="../etiquetas/${labelSlug(l)}.html">${escapeHtml(l)}</a>` : escapeHtml(l)).join(", ")}</dd>` : ""}
+          <dt>Podcast</dt><dd><a href="../sobre.html">Bienvenido a los 90</a></dd>
+        </dl>
+      </section>`;
   const imageObject = ogThumb
     ? { "@type": "ImageObject", url: ogThumb, width: 1200, height: 1200 }
     : { "@type": "ImageObject", url: `${SITE_URL}/images/b90-logo-new.jpg`, width: 735, height: 735 };
@@ -476,6 +501,7 @@ function episodePage(ep, { prev, next, related, series, validEtiquetaLabels }) {
     image: imageObject,
     author: { "@type": "Person", name: "Roberto Martínez" },
     ...(relevantLabels.length ? { keywords: relevantLabels.join(", ") } : {}),
+    ...(relevantLabels.length ? { about: relevantLabels.slice(0, 8).map((l) => ({ "@type": "Thing", name: l })) } : {}),
     partOfSeries: {
       "@type": "PodcastSeries",
       name: "Bienvenido a los 90",
@@ -523,7 +549,7 @@ function episodePage(ep, { prev, next, related, series, validEtiquetaLabels }) {
 <link rel="apple-touch-icon" href="../images/b90-logo-new.jpg" />
 <meta name="description" content="${description}" />
 <link rel="canonical" href="${canonical}" />
-<style>:root{--bg:#ffffff;--text:#000000;--text-dim:#2b2b2b;--accent:#e71d57;--border:rgba(0,0,0,0.15)}[data-theme=dark]{--bg:#16131a;--text:#f5f3f6;--text-dim:#b9b2c0;--accent:#e71d57;--border:rgba(255,255,255,0.15)}*,*::before,*::after{box-sizing:border-box}body{background:var(--bg);color:var(--text);margin:0;font-family:system-ui,sans-serif;line-height:1.6}.topnav{background:var(--bg);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;padding:0}.container{max-width:860px;margin:0 auto;padding:0 1rem}.topnav-inner{display:flex;align-items:center;gap:1rem;height:56px}${epNum != null ? `.ep-title-wrap{position:relative;overflow:visible}.ep-num-watermark{position:absolute;font-size:clamp(7rem,22vw,16rem);font-weight:900;line-height:1;top:-0.15em;left:-0.05em;color:var(--accent);opacity:0.07;pointer-events:none;user-select:none;letter-spacing:-0.04em;z-index:0}.ep-title-wrap h1,.ep-title-wrap .episode-meta,.ep-title-wrap .episode-likes{position:relative;z-index:1}` : ""}.ep-stats{display:flex;gap:0;margin:1.5rem 0;border:1px solid var(--border);border-radius:10px;overflow:hidden}.ep-stat{flex:1;display:flex;flex-direction:column;align-items:center;padding:0.5rem 0.25rem;gap:0.2rem;border-right:1px solid var(--border)}.ep-stat:last-child{border-right:none}.ep-stat-num{font-size:1rem;font-weight:700;line-height:1;color:var(--accent);letter-spacing:-0.02em;font-variant-numeric:tabular-nums}.ep-stat-icon{color:var(--text-dim);width:16px;height:16px}.ep-stat-label{font-size:0.62rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-dim)}.episode-pager{display:flex;justify-content:space-between;gap:1rem;margin:2.25rem 0 1.25rem;padding-top:1.5rem;border-top:1px solid var(--border);font-size:0.85rem}.episode-pager a{color:var(--text-dim);text-decoration:none;max-width:45%}.episode-pager span{color:var(--text-dim);opacity:0.4}</style>
+<style>:root{--bg:#ffffff;--text:#000000;--text-dim:#2b2b2b;--accent:#e71d57;--border:rgba(0,0,0,0.15)}[data-theme=dark]{--bg:#16131a;--text:#f5f3f6;--text-dim:#b9b2c0;--accent:#e71d57;--border:rgba(255,255,255,0.15)}*,*::before,*::after{box-sizing:border-box}body{background:var(--bg);color:var(--text);margin:0;font-family:system-ui,sans-serif;line-height:1.6}.topnav{background:var(--bg);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;padding:0}.container{max-width:860px;margin:0 auto;padding:0 1rem}.topnav-inner{display:flex;align-items:center;gap:1rem;height:56px}${epNum != null ? `.ep-title-wrap{position:relative;overflow:visible}.ep-num-watermark{position:absolute;font-size:clamp(7rem,22vw,16rem);font-weight:900;line-height:1;top:-0.15em;left:-0.05em;color:var(--accent);opacity:0.07;pointer-events:none;user-select:none;letter-spacing:-0.04em;z-index:0}.ep-title-wrap h1,.ep-title-wrap .episode-meta,.ep-title-wrap .episode-likes{position:relative;z-index:1}` : ""}.ep-stats{display:flex;gap:0;margin:1.5rem 0;border:1px solid var(--border);border-radius:10px;overflow:hidden}.ep-stat{flex:1;display:flex;flex-direction:column;align-items:center;padding:0.5rem 0.25rem;gap:0.2rem;border-right:1px solid var(--border)}.ep-stat:last-child{border-right:none}.ep-stat-num{font-size:1rem;font-weight:700;line-height:1;color:var(--accent);letter-spacing:-0.02em;font-variant-numeric:tabular-nums}.ep-stat-icon{color:var(--text-dim);width:16px;height:16px}.ep-stat-label{font-size:0.62rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-dim)}.episode-pager{display:flex;justify-content:space-between;gap:1rem;margin:2.25rem 0 1.25rem;padding-top:1.5rem;border-top:1px solid var(--border);font-size:0.85rem}.episode-pager a{color:var(--text-dim);text-decoration:none;max-width:45%}.episode-pager span{color:var(--text-dim);opacity:0.4}.episode-facts{margin:1.75rem 0;padding:1rem 1.1rem;border:1px solid var(--border);border-radius:10px}.episode-facts h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);margin:0 0 .6rem}.episode-facts dl{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1.1rem;margin:0;font-size:.9rem}.episode-facts dt{color:var(--text-dim)}.episode-facts dd{margin:0}.episode-facts a{color:var(--accent);text-decoration:none}@media(max-width:520px){.episode-facts dl{grid-template-columns:1fr;gap:.1rem 0}.episode-facts dd{margin:0 0 .55rem}}</style>
 <link rel="stylesheet" href="../styles.css?v=97" />
 
 <meta property="og:type" content="article" />
@@ -628,6 +654,8 @@ ${image ? `<meta name="twitter:image" content="${image}" />` : ""}
       ${ep.paragraphs.length > 1 ? `<h2 class="show-notes-heading">Notas del programa</h2>` : ""}
       ${bodyParagraphs}
       </div>
+
+${factsBlock}
 
       ${transcriptText ? `
       <details class="transcript-box">
@@ -1183,6 +1211,12 @@ function buildSitemap(episodes, etiquetas) {
     // La tienda vive en borradores/ y no se despliega; al reactivarla, devolver
     // la entrada: { loc: `${SITE_URL}/tienda.html`, ... }
     { loc: `${SITE_URL}/etiquetas/`, lastmod: latestEpisodeDate, changefreq: "weekly", priority: "0.6" },
+    ...Array.from({ length: Math.ceil(episodes.length / EPISODES_PER_INDEX_PAGE) }, (_, i) => ({
+      loc: i === 0 ? `${SITE_URL}/episodios/` : `${SITE_URL}/episodios/pagina-${i + 1}.html`,
+      lastmod: latestEpisodeDate,
+      changefreq: "weekly",
+      priority: i === 0 ? "0.8" : "0.5",
+    })),
     ...etiquetas.map(([label, eps]) => {
       const slug = labelSlug(label);
       const newestEp = eps.sort((a, b) => new Date(b.published) - new Date(a.published))[0];
@@ -1354,6 +1388,118 @@ ${episodes
 `;
 
   return { llms, llmsFull };
+}
+
+// Índice estático de episodios (/episodios/index.html y /episodios/pagina-N.html).
+// Las tarjetas de la portada se pintan con JavaScript; esto da a los robots
+// (y a las personas sin JS) un camino de enlaces a todos los episodios.
+const EPISODES_PER_INDEX_PAGE = 100;
+
+function buildEpisodiosIndex(episodes) {
+  const sorted = [...episodes].sort((a, b) => new Date(b.published) - new Date(a.published));
+  const total = sorted.length;
+  const pages = Math.ceil(total / EPISODES_PER_INDEX_PAGE);
+
+  for (let i = 0; i < pages; i++) {
+    const slice = sorted.slice(i * EPISODES_PER_INDEX_PAGE, (i + 1) * EPISODES_PER_INDEX_PAGE);
+    const fileName = i === 0 ? "index.html" : `pagina-${i + 1}.html`;
+    const pageUrl = i === 0 ? `${SITE_URL}/episodios/` : `${SITE_URL}/episodios/pagina-${i + 1}.html`;
+    const title = i === 0
+      ? `Todos los episodios — ${total} programas de Bienvenido a los 90`
+      : `Todos los episodios (página ${i + 1} de ${pages}) — Bienvenido a los 90`;
+    const description = i === 0
+      ? `Lista completa de los ${total} episodios del podcast Bienvenido a los 90, ordenados del más reciente al más antiguo. Grunge, britpop y rock alternativo en español.`
+      : `Episodios ${i * EPISODES_PER_INDEX_PAGE + 1} a ${(i + 1) * EPISODES_PER_INDEX_PAGE} del podcast Bienvenido a los 90, ordenados del más reciente al más antiguo.`;
+
+    const items = slice.map((ep) => {
+      const label = (ep.labels || []).find((l) => ARTIST_DATA[l]);
+      return `        <li class="ep-index-item">
+          <a class="ep-index-title" href="${ep.slug}.html">${escapeHtml(ep.title)}</a>
+          <span class="ep-index-date">${formatDateLong(ep.published)}</span>${label ? `
+          <span class="ep-index-tag">${escapeHtml(label)}</span>` : ""}
+        </li>`;
+    }).join("\n");
+
+    const pager = [
+      i > 0 ? `<a href="${i === 1 ? "index.html" : `pagina-${i}.html`}">← Página anterior</a>` : "<span></span>",
+      `<span>Página ${i + 1} de ${pages}</span>`,
+      i < pages - 1 ? `<a href="pagina-${i + 2}.html">Página siguiente →</a>` : "<span></span>",
+    ].join("");
+
+    const breadcrumbLd = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Inicio", item: `${SITE_URL}/` },
+        { "@type": "ListItem", position: 2, name: "Episodios", item: `${SITE_URL}/episodios/` },
+        ...(i > 0 ? [{ "@type": "ListItem", position: 3, name: `Página ${i + 1}`, item: pageUrl }] : []),
+      ],
+    });
+
+    const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){var t=localStorage.getItem("theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");})();</script>
+<title>${escapeHtml(title)}</title>
+<meta name="robots" content="index, follow" />
+<meta name="description" content="${escapeHtml(description)}" />
+<link rel="canonical" href="${pageUrl}" />
+<link rel="icon" type="image/jpeg" href="../images/b90-logo-new.jpg" media="(prefers-color-scheme: light)" />
+<link rel="icon" type="image/png" href="../images/b90-logo-dark-icon.png" media="(prefers-color-scheme: dark)" />
+<link rel="apple-touch-icon" href="../images/b90-logo-new.jpg" />
+<link rel="stylesheet" href="../styles.css?v=97" />
+<style>.ep-index{max-width:760px;margin:0 auto;padding:2rem 1rem 3rem}.ep-index h1{font-family:var(--font-brand,system-ui);font-weight:800;font-size:clamp(1.8rem,5vw,2.4rem);line-height:1.1;margin:0 0 .5rem}.ep-index-intro{color:var(--text-dim);margin:0 0 1.75rem}.ep-index-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.75rem}.ep-index-item{display:flex;flex-wrap:wrap;align-items:baseline;gap:.5rem;padding-bottom:.7rem;border-bottom:1px solid var(--border)}.ep-index-title{flex:1 1 100%;color:var(--text);text-decoration:none;font-weight:600}.ep-index-title:hover{color:var(--accent)}.ep-index-date,.ep-index-tag{font-size:.78rem;color:var(--text-dim)}.ep-index-tag:before{content:"· "}.ep-index-pager{display:flex;justify-content:space-between;gap:1rem;margin:2rem 0 0;font-size:.85rem}.ep-index-pager a{color:var(--accent);text-decoration:none}.ep-index-pager span{color:var(--text-dim)}</style>
+<script type="application/ld+json">${breadcrumbLd}</script>
+</head>
+<body>
+  <main class="ep-index">
+    <nav class="breadcrumbs" aria-label="Ruta de navegación"><ol><li><a href="../">Inicio</a></li><li aria-current="page"><span>Episodios</span></li></ol></nav>
+    <h1>${i === 0 ? "Todos los episodios" : `Todos los episodios · página ${i + 1} de ${pages}`}</h1>
+    <p class="ep-index-intro">${escapeHtml(description)}</p>
+    <ul class="ep-index-list">
+${items}
+    </ul>
+    <nav class="ep-index-pager" aria-label="Paginación">${pager}</nav>
+  </main>
+  <footer class="site-footer"><div class="container"><p class="footer-tagline">Bienvenido a los 90 · Podcast independiente de música · Conectando personas desde 2012 · <a href="../privacidad.html">Privacidad y cookies</a></p></div></footer>
+  <script src="../nav.js?v=5" defer></script>
+  <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c082acebb6434c21b4d7bc2ac95019c3"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>`;
+
+    fs.writeFileSync(path.join(OUT_DIR, fileName), html, "utf-8");
+  }
+}
+
+// Rellena el bloque estático de últimos episodios de la portada (index.html),
+// entre los marcadores ULTIMOS-EPISODIOS. Así la home tiene enlaces reales a
+// episodios sin depender de JavaScript.
+const HOME_BLOCK_START = "<!-- ULTIMOS-EPISODIOS:INICIO -->";
+const HOME_BLOCK_END = "<!-- ULTIMOS-EPISODIOS:FIN -->";
+
+function updateHomeStatic(episodes) {
+  const file = "index.html";
+  if (!fs.existsSync(file)) return;
+  const html = fs.readFileSync(file, "utf8");
+  const start = html.indexOf(HOME_BLOCK_START);
+  const end = html.indexOf(HOME_BLOCK_END);
+  if (start === -1 || end === -1) return;
+
+  const latest = episodes.slice(0, 12);
+  const block = `${HOME_BLOCK_START}
+          <div class="latest-static">
+            <h3 class="latest-static-title">Últimos episodios publicados</h3>
+            <ul class="latest-static-list">
+${latest.map((ep) => `              <li><a href="episodios/${ep.slug}.html">${escapeHtml(ep.title)}</a><span class="latest-static-date">${formatDateLong(ep.published)}</span></li>`).join("\n")}
+            </ul>
+            <p class="latest-static-more"><a href="episodios/">Ver todos los episodios (${episodes.length}) →</a></p>
+          </div>
+          ${HOME_BLOCK_END}`;
+
+  const next = html.slice(0, start) + block + html.slice(end + HOME_BLOCK_END.length);
+  if (next !== html) fs.writeFileSync(file, next, "utf-8");
 }
 
 // Página "Fotos": una galería con instantáneas de programas emblemáticos,
@@ -1643,6 +1789,8 @@ function main() {
   const { llms, llmsFull } = buildLlms(episodes, etiquetas);
   fs.writeFileSync("llms.txt", llms, "utf-8");
   fs.writeFileSync("llms-full.txt", llmsFull, "utf-8");
+  buildEpisodiosIndex(episodes);
+  updateHomeStatic(episodes);
 
   // episodes.json incluye "paragraphs" (el cuerpo completo de cada episodio),
   // que solo usan las páginas estáticas de /episodios generadas arriba. La
