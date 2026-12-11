@@ -1179,6 +1179,7 @@ function buildSitemap(episodes, etiquetas) {
     { loc: `${SITE_URL}/`, lastmod: latestEpisodeDate, changefreq: "daily", priority: "1.0", image: `${SITE_URL}/images/b90-logo-new.jpg` },
     { loc: `${SITE_URL}/fotos.html`, lastmod: today, changefreq: "monthly", priority: "0.5", image: `${SITE_URL}/images/og-home.png` },
     { loc: `${SITE_URL}/directo.html`, lastmod: today, changefreq: "monthly", priority: "0.5" },
+    { loc: `${SITE_URL}/sobre.html`, lastmod: today, changefreq: "yearly", priority: "0.7" },
     // La tienda vive en borradores/ y no se despliega; al reactivarla, devolver
     // la entrada: { loc: `${SITE_URL}/tienda.html`, ... }
     { loc: `${SITE_URL}/etiquetas/`, lastmod: latestEpisodeDate, changefreq: "weekly", priority: "0.6" },
@@ -1241,19 +1242,43 @@ Disallow: /data/transcriptions/
 # los episodios. Están excluidos del sitemap, así que no se indexarán
 # como páginas, pero bloquearlos rompería el renderizado para Google.
 
-# Bots de IA que rastrean para entrenamiento (no aportan tráfico)
+# Bots de IA: permitidos a propósito. Queremos que el podcast pueda aparecer
+# en las respuestas de asistentes y buscadores con IA (ChatGPT, Claude,
+# Perplexity, Copilot, AI Overviews).
 User-agent: GPTBot
-Disallow: /
+Allow: /
 
-User-agent: CCBot
-Disallow: /
+User-agent: OAI-SearchBot
+Allow: /
 
-User-agent: anthropic-ai
-Disallow: /
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
 
 User-agent: Claude-Web
-Disallow: /
+Allow: /
 
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: meta-externalagent
+Allow: /
+
+# Recolectores sin valor para aparecer en respuestas de IA
 User-agent: Omgilibot
 Disallow: /
 
@@ -1262,6 +1287,73 @@ Disallow: /
 
 Sitemap: ${SITE_URL}/sitemap.xml
 `;
+}
+
+// llms.txt y llms-full.txt: resumen del podcast y catálogo de episodios en
+// texto plano, para que los asistentes de IA lean el sitio sin renderizar JS.
+function buildLlms(episodes, etiquetas) {
+  const total = episodes.length;
+  const recent = episodes.slice(0, 20);
+  const tagLinks = etiquetas
+    .slice(0, 40)
+    .map(([label]) => `- [${label}](${SITE_URL}/etiquetas/${labelSlug(label)}.html)`)
+    .join("\n");
+
+  const llms = `# Bienvenido a los 90
+
+> Podcast en español sobre música de los 90: grunge, britpop y rock alternativo. ${total} episodios con análisis, entrevistas y retrospectivas. Lo presenta Roberto Martínez desde 2012. Se emite en Radio Utopía 107,8 FM (Madrid).
+
+## Ficha del podcast
+
+- [Sobre Bienvenido a los 90](${SITE_URL}/sobre.html): qué es, quién lo hace, desde cuándo, premios y dónde se escucha.
+- [Portada](${SITE_URL}/): últimos episodios y plataformas de escucha.
+- [Episodios en directo](${SITE_URL}/directo.html): grabaciones y programas en vídeo.
+- [Fotos](${SITE_URL}/fotos.html): imágenes de programas emblemáticos.
+
+## Datos clave
+
+- Nombre: Bienvenido a los 90 (B90)
+- Presentador: Roberto Martínez
+- Inicio: 2012
+- Idioma: español
+- Temas: grunge, britpop, rock alternativo, música de los años 90
+- Episodios: ${total}, uno por semana
+- Emisión: Radio Utopía 107,8 FM (Madrid)
+- Escucha gratis en: iVoox, Spotify, Apple Podcasts, Amazon Music y YouTube
+- Feed RSS: https://feeds.ivoox.com/feed_fg_f132699_filtro_1.xml
+- Cada episodio tiene una página propia con notas, duración y enlaces: ${SITE_URL}/episodios/<slug>.html
+
+## Episodios recientes
+
+${recent.map((ep) => `- [${ep.title}](${SITE_URL}/episodios/${ep.slug}.html) — ${(ep.published || "").slice(0, 10)}`).join("\n")}
+
+## Artistas y temáticas
+
+- [Índice de etiquetas](${SITE_URL}/etiquetas/): ${etiquetas.length} etiquetas, cada una con sus episodios.
+${tagLinks}
+
+## Opcional
+
+- [llms-full.txt](${SITE_URL}/llms-full.txt): catálogo completo de los ${total} episodios con fecha y resumen.
+- [sitemap.xml](${SITE_URL}/sitemap.xml): mapa del sitio completo.
+`;
+
+  const llmsFull = `# Bienvenido a los 90 — catálogo completo
+
+> Podcast en español sobre música de los 90: grunge, britpop y rock alternativo. ${total} episodios. Presentado por Roberto Martínez desde 2012. Web: ${SITE_URL}
+
+## Episodios
+
+${episodes
+    .map((ep) => {
+      const date = (ep.published || "").slice(0, 10);
+      const summary = (ep.summary || "").replace(/\s+/g, " ").trim().slice(0, 400);
+      return `### ${ep.title}\n- URL: ${SITE_URL}/episodios/${ep.slug}.html\n- Fecha: ${date}${ep.labels?.length ? `\n- Etiquetas: ${ep.labels.join(", ")}` : ""}\n- Resumen: ${summary}`;
+    })
+    .join("\n\n")}
+`;
+
+  return { llms, llmsFull };
 }
 
 // Página "Fotos": una galería con instantáneas de programas emblemáticos,
@@ -1548,6 +1640,9 @@ function main() {
   fs.writeFileSync("sitemap-main.xml", mainXml, "utf-8");
   fs.writeFileSync("sitemap-episodes.xml", episodesXml, "utf-8");
   fs.writeFileSync("robots.txt", buildRobots(), "utf-8");
+  const { llms, llmsFull } = buildLlms(episodes, etiquetas);
+  fs.writeFileSync("llms.txt", llms, "utf-8");
+  fs.writeFileSync("llms-full.txt", llmsFull, "utf-8");
 
   // episodes.json incluye "paragraphs" (el cuerpo completo de cada episodio),
   // que solo usan las páginas estáticas de /episodios generadas arriba. La
