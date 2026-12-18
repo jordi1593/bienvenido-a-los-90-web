@@ -420,7 +420,15 @@ function buildSeriesMap(allEpisodes) {
   return seriesBySlug;
 }
 
-function episodePage(ep, { prev, next, related, series, validEtiquetaLabels }) {
+function episodeMetaDescription(ep) {
+  const CONTEXT_DESC = "Episodio del podcast Bienvenido a los 90, música de los 90 en español.";
+  const baseDesc = metaDescription(ep.paragraphs) || CONTEXT_DESC;
+  return baseDesc.length >= 110
+    ? baseDesc
+    : `${baseDesc.replace(/[…\s.]+$/, "")}. ${CONTEXT_DESC}`.slice(0, 155).trimEnd();
+}
+
+function episodePage(ep, { prev, next, related, series, validEtiquetaLabels, descriptionOverride }) {
   const primaryLabel = ep.labels.find((l) => validEtiquetaLabels && validEtiquetaLabels.has(l)) || null;
   // Algunos episodios muy antiguos no tienen miniatura propia; usamos el
   // logo del podcast como respaldo para que la vista previa al compartir
@@ -456,11 +464,7 @@ function episodePage(ep, { prev, next, related, series, validEtiquetaLabels }) {
     return m ? parseInt(m[1], 10) : null;
   })();
 
-  const CONTEXT_DESC = "Episodio del podcast Bienvenido a los 90, música de los 90 en español.";
-  const baseDesc = metaDescription(ep.paragraphs) || CONTEXT_DESC;
-  const episodeDesc = baseDesc.length >= 110
-    ? baseDesc
-    : `${baseDesc.replace(/[…\s.]+$/, "")}. ${CONTEXT_DESC}`.slice(0, 155).trimEnd();
+  const episodeDesc = descriptionOverride || episodeMetaDescription(ep);
 
   const description = escapeHtml(episodeDesc);
   const durationText = formatDurationLong(ep.duration);
@@ -1169,6 +1173,22 @@ ${footer}
 <link rel="icon" type="image/png" href="../images/b90-logo-dark-icon.png" media="(prefers-color-scheme: dark)" />
 <meta name="description" content="Explora los episodios de Bienvenido a los 90 por artista o temática: Nirvana, Oasis, Pearl Jam, grunge, britpop y mucho más." />
 <link rel="canonical" href="${SITE_URL}/etiquetas/" />
+<script type="application/ld+json">${JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Etiquetas — Bienvenido a los 90",
+    description: "Explora los episodios de Bienvenido a los 90 por artista o temática: Nirvana, Oasis, Pearl Jam, grunge, britpop y mucho más.",
+    url: `${SITE_URL}/etiquetas/`,
+    isPartOf: { "@type": "WebSite", name: "Bienvenido a los 90", url: SITE_URL },
+  })}</script>
+<script type="application/ld+json">${JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Inicio", item: `${SITE_URL}/` },
+      { "@type": "ListItem", position: 2, name: "Etiquetas", item: `${SITE_URL}/etiquetas/` },
+    ],
+  })}</script>
 <style>:root{--bg:#ffffff;--bg-flat:#ffffff;--text:#000000;--text-dim:#2b2b2b;--accent:#e71d57;--border:rgba(0,0,0,0.15)}[data-theme=dark]{--bg:#16131a;--bg-flat:#16131a;--text:#f5f3f6;--text-dim:#b9b2c0;--accent:#e71d57;--border:rgba(255,255,255,0.15)}*,::before,::after{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text)}.no-transition,.no-transition *{transition:none!important}</style>
 <link rel="stylesheet" href="../styles.css?v=97" />
 <meta property="og:type" content="website" />
@@ -1811,6 +1831,16 @@ function main() {
       .map(([label]) => label)
   );
 
+  // Descripciones distintas para episodios que comparten las mismas notas
+  // (especiales en varias partes): si dos coinciden, se añade el nº de episodio.
+  const descCounts = new Map();
+  const descBySlug = new Map();
+  episodes.forEach((ep) => {
+    const d = episodeMetaDescription(ep);
+    descBySlug.set(ep.slug, d);
+    descCounts.set(d, (descCounts.get(d) || 0) + 1);
+  });
+
   chronological.forEach((ep, i) => {
     const prev = i > 0 ? chronological[i - 1] : null;
     const next = i < chronological.length - 1 ? chronological[i + 1] : null;
@@ -1821,7 +1851,16 @@ function main() {
         ).slice(0, 6)
       : getRelatedEpisodes(ep, episodes);
     const series = seriesBySlug.get(ep.slug) || null;
-    const html = episodePage(ep, { prev, next, related, series, validEtiquetaLabels });
+    let descriptionOverride;
+    const baseDescription = descBySlug.get(ep.slug);
+    if (descCounts.get(baseDescription) > 1) {
+      const numMatch = ep.number || (ep.slug.match(/^(?:programa-|p-)?(\d{2,4})(?:-|$)/) || [])[1];
+      const suffix = numMatch ? ` (ep. ${numMatch})` : "";
+      if (suffix) {
+        descriptionOverride = `${baseDescription.slice(0, 155 - suffix.length).replace(/[\s.,;:]+$/, "")}.${suffix}`;
+      }
+    }
+    const html = episodePage(ep, { prev, next, related, series, validEtiquetaLabels, descriptionOverride });
     fs.writeFileSync(path.join(OUT_DIR, `${ep.slug}.html`), html, "utf-8");
   });
 
