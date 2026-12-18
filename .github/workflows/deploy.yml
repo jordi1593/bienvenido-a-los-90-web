@@ -38,6 +38,7 @@ jobs:
           cp -r episodios dist/
           cp -r data dist/
           cp -r etiquetas dist/
+          cp -r temas dist/
           cp directo.json dist/
           cp sitemap.xml sitemap-main.xml sitemap-episodes.xml robots.txt llms.txt llms-full.txt dist/
           cp google*.html dist/ 2>/dev/null || true

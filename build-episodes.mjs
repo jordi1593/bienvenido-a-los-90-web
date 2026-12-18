@@ -5,6 +5,7 @@
 
 import fs from "fs";
 import path from "path";
+import { buildTemasPages } from "./temas.mjs";
 
 
 const SITE_URL = process.env.SITE_URL || "https://bienvenidoalos90.com";
@@ -1276,6 +1277,13 @@ function buildSitemap(episodes, etiquetas) {
     // La tienda vive en borradores/ y no se despliega; al reactivarla, devolver
     // la entrada: { loc: `${SITE_URL}/tienda.html`, ... }
     { loc: `${SITE_URL}/etiquetas/`, lastmod: latestEpisodeDate, changefreq: "weekly", priority: "0.6" },
+    { loc: `${SITE_URL}/temas/`, lastmod: latestEpisodeDate, changefreq: "monthly", priority: "0.8" },
+    ...["grunge", "britpop", "rock-alternativo", "radio-musical", "podcasts-musicales"].map((slug) => ({
+      loc: `${SITE_URL}/temas/${slug}.html`,
+      lastmod: latestEpisodeDate,
+      changefreq: "monthly",
+      priority: "0.8",
+    })),
     ...Array.from({ length: Math.ceil(episodes.length / EPISODES_PER_INDEX_PAGE) }, (_, i) => ({
       loc: i === 0 ? `${SITE_URL}/episodios/` : `${SITE_URL}/episodios/pagina-${i + 1}.html`,
       lastmod: latestEpisodeDate,
@@ -1865,6 +1873,7 @@ function main() {
   });
 
   const etiquetas = buildEtiquetasPages(episodes);
+  buildTemasPages(episodes);
   const { indexXml, mainXml, episodesXml } = buildSitemap(episodes, etiquetas);
   fs.writeFileSync("sitemap.xml", indexXml, "utf-8");
   fs.writeFileSync("sitemap-main.xml", mainXml, "utf-8");
