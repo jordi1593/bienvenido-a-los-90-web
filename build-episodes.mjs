@@ -1147,6 +1147,17 @@ ${footer}
     fs.writeFileSync(path.join(ETIQUETAS_DIR, `${slug}.html`), html, "utf-8");
   });
 
+  // Borra páginas de etiqueta que el build ya no genera (etiquetas antiguas o
+  // renombradas). Así no quedan URLs huérfanas ni duplicadas en el sitio.
+  const vigentes = new Set(qualifying.map(([label]) => `${labelSlug(label)}.html`));
+  vigentes.add("index.html");
+  for (const file of fs.readdirSync(ETIQUETAS_DIR)) {
+    if (file.endsWith(".html") && !vigentes.has(file)) {
+      fs.unlinkSync(path.join(ETIQUETAS_DIR, file));
+      console.log(`Etiqueta obsoleta eliminada: ${file}`);
+    }
+  }
+
   const indexHtml = `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1298,8 +1309,8 @@ function buildRobots() {
 
 User-agent: *
 
-# Página legal sin valor SEO (ya lleva <meta name="robots" content="noindex">)
-Disallow: /privacidad.html
+# La página legal lleva <meta name="robots" content="noindex">. No se bloquea
+# aquí: si robots.txt la bloquea, Google no puede leer ese noindex.
 
 # Archivos de texto de transcripciones: datos internos sin estructura HTML.
 # No aportan valor como páginas independientes y desperdician crawl budget.
