@@ -31,6 +31,23 @@ function ivooxEpisodeId(ep) {
   return m ? m[1] : null;
 }
 
+// Iconos de plataforma como sprite SVG: se define una sola vez por página
+// y cada enlace usa <use>, en lugar de repetir el SVG completo en cada uno.
+function platformSprite() {
+  const symbols = Object.entries(PLATFORM_ICONS).map(([icon, svg]) => {
+    const viewBox = (svg.match(/viewBox="([^"]+)"/) || [])[1] || "0 0 24 24";
+    const inner = svg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+    return `<symbol id="pi-${icon}" viewBox="${viewBox}">${inner}</symbol>`;
+  }).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">${symbols}</svg>`;
+}
+
+function platformIconSvg(icon) {
+  const svg = PLATFORM_ICONS[icon] || "";
+  const fill = (svg.match(/fill="([^"]+)"/) || [])[1];
+  return `<svg width="22" height="22"${fill ? ` fill="${fill}"` : ""} aria-hidden="true"><use href="#pi-${icon}"/></svg>`;
+}
+
 function platformLinks(ep) {
   const links = [];
   const ivoox = ep.ivooxLink || ep.downloadLink;
@@ -1604,11 +1621,69 @@ const PHOTO_GROUP_TITLE_OVERRIDES = new Map([
   ["programa-271-entrevista-new-day-los-planetas", "Programa 271 - Entrevista a New Day"],
 ]);
 
-function buildFotosPage(episodesBySlug) {
+// Miniaturas WebP de la galería (fotos/mini) y versión grande para el visor
+// (fotos/grande). Se generan con sharp si faltan; si sharp no está
+// disponible, se usan las imágenes originales como respaldo.
+async function loadFotoDerivatives(photos) {
+  const MINI_DIR = "fotos/mini";
+  const GRANDE_DIR = "fotos/grande";
+  const map = new Map();
+  const pending = [];
+  for (const photo of photos) {
+    const src = photo.image;
+    if (map.has(src)) continue;
+    if (!src.startsWith("fotos/") || !fs.existsSync(src)) {
+      map.set(src, { thumb: src, full: src });
+      continue;
+    }
+    const base = path.basename(src, path.extname(src));
+    const thumbPath = `${MINI_DIR}/${base}.webp`;
+    const fullPath = `${GRANDE_DIR}/${base}.webp`;
+    const srcTime = fs.statSync(src).mtimeMs;
+    const fresh = (p) => fs.existsSync(p) && fs.statSync(p).mtimeMs >= srcTime;
+    const entry = {
+      thumb: fresh(thumbPath) ? thumbPath : src,
+      full: fresh(fullPath) ? fullPath : src,
+    };
+    map.set(src, entry);
+    if (entry.thumb === src || entry.full === src) {
+      pending.push({ src, thumbPath, fullPath, entry });
+    }
+  }
+  if (!pending.length) return map;
+  let sharp = null;
+  try {
+    ({ default: sharp } = await import("sharp"));
+  } catch {
+    sharp = null;
+  }
+  if (!sharp) return map;
+  fs.mkdirSync(MINI_DIR, { recursive: true });
+  fs.mkdirSync(GRANDE_DIR, { recursive: true });
+  for (const { src, thumbPath, fullPath, entry } of pending) {
+    try {
+      if (!fs.existsSync(thumbPath)) {
+        await sharp(src).rotate().resize({ width: 480, withoutEnlargement: true }).webp({ quality: 70 }).toFile(thumbPath);
+      }
+      if (!fs.existsSync(fullPath)) {
+        await sharp(src).rotate().resize({ width: 1200, withoutEnlargement: true }).webp({ quality: 74 }).toFile(fullPath);
+      }
+      entry.thumb = thumbPath;
+      entry.full = fullPath;
+    } catch (e) {
+      console.warn(`No se pudo crear la miniatura de ${src}: ${e.message}`);
+    }
+  }
+  return map;
+}
+
+async function buildFotosPage(episodesBySlug) {
   const photosPath = "photos.json";
   const photos = fs.existsSync(photosPath)
     ? JSON.parse(fs.readFileSync(photosPath, "utf-8"))
     : [];
+  const derivatives = await loadFotoDerivatives(photos);
+  const mediaOf = (photo) => derivatives.get(photo.image) || { thumb: photo.image, full: photo.image };
 
   // Agrupamos las fotos por episodio para que la galería se navegue por
   // programa (con su título y enlaces de plataforma una sola vez) en vez de
@@ -1636,7 +1711,7 @@ function buildFotosPage(episodesBySlug) {
     const { ep } = group;
     const links = ep ? platformLinks(ep) : [];
     const linksHtml = links.length
-      ? `<div class="platform-links">${links.map((p) => `<a class="icon-${p.icon}" href="${p.url}" target="_blank" rel="noopener" title="${escapeHtml(p.label)}" aria-label="${escapeHtml(p.label)}">${PLATFORM_ICONS[p.icon]}</a>`).join("")}</div>`
+      ? `<div class="platform-links">${links.map((p) => `<a class="icon-${p.icon}" href="${p.url}" target="_blank" rel="noopener" title="${escapeHtml(p.label)}" aria-label="${escapeHtml(p.label)}">${platformIconSvg(p.icon)}</a>`).join("")}</div>`
       : "";
     const groupDate = group.photos.find((p) => p.date)?.date;
     const groupTitle = PHOTO_GROUP_TITLE_OVERRIDES.get(group.episodeSlug)
@@ -1650,13 +1725,15 @@ function buildFotosPage(episodesBySlug) {
 
     const cover = group.photos[0];
     const countLabel = group.photos.length === 1 ? "1 foto" : `${group.photos.length} fotos`;
-    const hiddenPhotos = group.photos.map((p) =>
-      `<img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.caption)}" width="600" height="450" loading="lazy" />`).join("");
+    const hiddenPhotos = group.photos.map((p) => {
+      const media = mediaOf(p);
+      return `<img src="${escapeHtml(media.thumb)}" data-full="${escapeHtml(media.full)}" alt="${escapeHtml(p.caption)}" width="600" height="450" loading="lazy" decoding="async" />`;
+    }).join("");
 
     return `
     <article class="ep-card">
       <button class="ep-cover-btn" type="button" data-start="${startIndex}" aria-label="Ver ${countLabel} de ${escapeHtml(groupTitle)}">
-        <img src="${escapeHtml(cover.image)}" alt="${escapeHtml(cover.caption)}"${groupIndex >= 6 ? ' loading="lazy"' : ''} width="600" height="450"${cover.focalPoint ? ` style="object-position:${escapeHtml(cover.focalPoint)}"` : ""} />
+        <img src="${escapeHtml(mediaOf(cover).thumb)}" alt="${escapeHtml(cover.caption)}"${groupIndex >= 6 ? ' loading="lazy"' : ''} width="600" height="450" decoding="async"${cover.focalPoint ? ` style="object-position:${escapeHtml(cover.focalPoint)}"` : ""} />
         ${group.photos.length > 1 ? `<span class="ep-photo-count">${countLabel}</span>` : ""}
       </button>
       <div class="ep-body">
@@ -1726,6 +1803,7 @@ function buildFotosPage(episodesBySlug) {
     </div>
   </nav>
 
+  ${platformSprite()}
   <main class="container">
     <h1 class="section-title font-brand">Fotos</h1>
     <p class="photos-intro">Instantáneas de algunos programas.</p>
@@ -1769,7 +1847,7 @@ function buildFotosPage(episodesBySlug) {
       function showIndex(index) {
         currentIndex = (index + allPhotos.length) % allPhotos.length;
         var img = allPhotos[currentIndex];
-        lightboxImg.src = img.src;
+        lightboxImg.src = img.dataset.full || img.src;
         lightboxImg.alt = img.alt;
         lightbox.hidden = false;
       }
@@ -1813,7 +1891,7 @@ function buildFotosPage(episodesBySlug) {
 `;
 }
 
-function main() {
+async function main() {
   const episodes = JSON.parse(fs.readFileSync("episodes.json", "utf-8"));
   canonicalizeLabels(episodes);
   const episodeOverrides = fs.existsSync("data/overrides.json")
@@ -1831,7 +1909,7 @@ function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
   const episodesBySlug = new Map(episodes.map((ep) => [ep.slug, ep]));
-  fs.writeFileSync("fotos.html", buildFotosPage(episodesBySlug), "utf-8");
+  fs.writeFileSync("fotos.html", await buildFotosPage(episodesBySlug), "utf-8");
 
   const seriesBySlug = buildSeriesMap(episodes);
 
@@ -1953,4 +2031,4 @@ function main() {
   console.log(`Generadas ${episodes.length} páginas en /${OUT_DIR}, sitemap.xml, robots.txt y ${chunks.length} bloques en /data (SITE_URL=${SITE_URL}).`);
 }
 
-main();
+await main();
