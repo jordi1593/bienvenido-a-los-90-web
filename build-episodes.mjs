@@ -1556,6 +1556,19 @@ function buildEpisodiosIndex(episodes) {
 <link rel="icon" type="image/png" href="../images/b90-logo-dark-icon.png" media="(prefers-color-scheme: dark)" />
 <link rel="apple-touch-icon" href="../images/b90-logo-new.jpg" />
 <link rel="stylesheet" href="../styles.css?v=97" />
+<meta property="og:type" content="website" />
+<meta property="og:locale" content="es_ES" />
+<meta property="og:title" content="${escapeHtml(title)}" />
+<meta property="og:description" content="${escapeHtml(description)}" />
+<meta property="og:url" content="${pageUrl}" />
+<meta property="og:image" content="${SITE_URL}/images/og-home.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:site" content="@Rockisroll" />
+<meta name="twitter:title" content="${escapeHtml(title)}" />
+<meta name="twitter:description" content="${escapeHtml(description)}" />
+<meta name="twitter:image" content="${SITE_URL}/images/og-home.png" />
 <style>.ep-index{max-width:760px;margin:0 auto;padding:2rem 1rem 3rem}.ep-index h1{font-family:var(--font-brand,system-ui);font-weight:800;font-size:clamp(1.8rem,5vw,2.4rem);line-height:1.1;margin:0 0 .5rem}.ep-index-intro{color:var(--text-dim);margin:0 0 1.75rem}.ep-index-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.75rem}.ep-index-item{display:flex;flex-wrap:wrap;align-items:baseline;gap:.5rem;padding-bottom:.7rem;border-bottom:1px solid var(--border)}.ep-index-title{flex:1 1 100%;color:var(--text);text-decoration:none;font-weight:600}.ep-index-title:hover{color:var(--accent)}.ep-index-date,.ep-index-tag{font-size:.78rem;color:var(--text-dim)}.ep-index-tag:before{content:"· "}.ep-index-pager{display:flex;justify-content:space-between;gap:1rem;margin:2rem 0 0;font-size:.85rem}.ep-index-pager a{color:var(--accent);text-decoration:none}.ep-index-pager span{color:var(--text-dim)}</style>
 <script type="application/ld+json">${breadcrumbLd}</script>
 </head>
