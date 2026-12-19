@@ -194,7 +194,7 @@ function episodiosDelTema(episodes, labels) {
 }
 
 function renderTema(tema, episodes, allSlugs) {
-  const pageUrl = `${SITE_URL}${TEMAS_DIR}/${tema.slug}.html`;
+  const pageUrl = `${SITE_URL}/${TEMAS_DIR}/${tema.slug}.html`;
   const eps = episodiosDelTema(episodes, tema.labels);
   const mostrados = eps.slice(0, 30);
   const anyoIni = eps.length ? new Date(Math.min(...eps.map((e) => new Date(e.published).getTime()))).getFullYear() : null;
