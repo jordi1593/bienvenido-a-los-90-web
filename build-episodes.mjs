@@ -255,6 +255,22 @@ const LABEL_TYPO_FIXES = new Map([
   ["planetas", "los planetas"],
 ]);
 
+// Nombres canónicos de etiquetas que looseLabelKey no puede unificar
+// (formas pegadas como "thebeatles" o abreviaturas como "nin") y que sí
+// tienen página de etiqueta propia. Se aplican tras titleCaseLabel.
+const LABEL_CANONICAL_NAMES = new Map([
+  ["the beatles", "The Beatles"],
+  ["nine inch nails", "Nine Inch Nails"],
+  ["ac/dc", "AC/DC"],
+  ["acdc", "AC/DC"],
+  ["nin", "Nine Inch Nails"],
+  ["thebeatles", "The Beatles"],
+]);
+
+function canonicalLabelName(label) {
+  return LABEL_CANONICAL_NAMES.get(label.toLowerCase()) || label;
+}
+
 function looseLabelKey(label) {
   return label
     .toLowerCase()
@@ -319,7 +335,7 @@ function canonicalizeLabels(episodes) {
     ep.labels = ep.labels
       .map((raw) => {
         const label = fixLabelTypo(raw.trim().replace(/\s+/g, " "));
-        return aliasMap.get(label) || titleCaseLabel(label);
+        return canonicalLabelName(aliasMap.get(label) || titleCaseLabel(label));
       })
       .filter((label) => {
         if (seen.has(label)) return false;
