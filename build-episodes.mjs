@@ -1307,6 +1307,7 @@ function buildSitemap(episodes, etiquetas) {
     { loc: `${SITE_URL}/fotos.html`, lastmod: today, changefreq: "monthly", priority: "0.5", image: `${SITE_URL}/images/og-home.png` },
     { loc: `${SITE_URL}/directo.html`, lastmod: today, changefreq: "monthly", priority: "0.5" },
     { loc: `${SITE_URL}/sobre.html`, lastmod: today, changefreq: "yearly", priority: "0.7" },
+    { loc: `${SITE_URL}/episodios/un-viaje-a-urano.html`, lastmod: "2013-04-16", changefreq: "yearly", priority: "0.4" },
     // La tienda vive en borradores/ y no se despliega; al reactivarla, devolver
     // la entrada: { loc: `${SITE_URL}/tienda.html`, ... }
     { loc: `${SITE_URL}/etiquetas/`, lastmod: latestEpisodeDate, changefreq: "weekly", priority: "0.6" },
@@ -1369,9 +1370,6 @@ function buildRobots() {
 # El sitemap lista únicamente las URLs de valor; el resto se bloquea aquí.
 
 User-agent: *
-
-# La página legal lleva <meta name="robots" content="noindex">. No se bloquea
-# aquí: si robots.txt la bloquea, Google no puede leer ese noindex.
 
 # Archivos de texto de transcripciones: datos internos sin estructura HTML.
 # No aportan valor como páginas independientes y desperdician crawl budget.
