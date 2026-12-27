@@ -884,6 +884,13 @@ const ARTIST_DATA = {
   },
 };
 
+// Intros curadas para etiquetas que no tienen ficha en ARTIST_DATA.
+const TAG_INTROS = {
+  "Grunge": "El grunge nació a mediados de los años 80 en Seattle (Washington). Mezcla el rock alternativo con el punk y el heavy metal. Bandas como Nirvana, Pearl Jam, Soundgarden y Alice in Chains lo llevaron a todo el mundo a principios de los 90. En Bienvenido a los 90, el podcast de rock alternativo de los 90 en español, dedicamos decenas de episodios a su historia, sus discos y sus protagonistas.",
+  "Muse": "Muse es una banda británica de rock alternativo formada en 1994 en Teignmouth (Inglaterra). El trío lo forman Matt Bellamy, Chris Wolstenholme y Dominic Howard. Su primer disco, Showbiz (1999), los dio a conocer, y su sonido mezcla rock, electrónica y pop. En Bienvenido a los 90, el podcast de música de los 90 en español, repasamos sus inicios y su papel en el rock de finales de la década.",
+  "Thurston Moore": "Thurston Moore es guitarrista, cantante y compositor, conocido sobre todo por ser miembro fundador de Sonic Youth. Con ese grupo, formado en Nueva York en 1981, exploró el noise, el punk y el rock alternativo y abrió camino a muchas bandas de los 90. En Bienvenido a los 90, el podcast de rock alternativo de los 90 en español, hablamos de su sonido y de su influencia.",
+};
+
 function labelSlug(label) {
   return label.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
@@ -915,7 +922,9 @@ function etiquetaIntroHtml(label, eps) {
 
   sentences.push("Cada episodio tiene su página con notas, datos y enlaces a iVoox, Spotify, Apple Podcasts, Amazon Music y YouTube.");
 
-  return `<p style="font-size:.95rem;line-height:1.7;color:var(--text-dim);max-width:72ch;margin:0 0 1.5rem">${escapeHtml(sentences.join(" "))}</p>`;
+  const curated = TAG_INTROS[label];
+  const curatedHtml = curated ? `<p style="font-size:.95rem;line-height:1.7;max-width:72ch;margin:0 0 1rem">${escapeHtml(curated)}</p>` : "";
+  return `${curatedHtml}<p style="font-size:.95rem;line-height:1.7;color:var(--text-dim);max-width:72ch;margin:0 0 1.5rem">${escapeHtml(sentences.join(" "))}</p>`;
 }
 
 function buildEtiquetasPages(episodes) {
